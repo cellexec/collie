@@ -99,8 +99,33 @@ Das Child pflegt sein Ticket selbst. Schreib das in den Auftrag:
 | --- | --- |
 | Start | `status/offen` → `status/in-arbeit`, Kommentar „gestartet“ |
 | Ergebnis | Kommentar mit dem Ergebnis; Recherche-Ergebnisse gehören ins Ticket, nicht nur in den Report |
+| immer | schreibt als `marcel-agent`, siehe Forgejo-Identität |
 | wartet auf jemanden | `status/wartet` setzen und die Person als Assignee eintragen |
 | Ende | Abschlusskommentar mit Stand und Offenem |
+
+### Forgejo-Identität
+
+Children schreiben in Forgejo als `marcel-agent`, nie mit dem Token des
+Nutzers. So sieht man in Forgejo und Atlas, was ein Agent getan hat. Der
+Branch-Schutz lässt `marcel-agent` nicht auf Default-Branches pushen oder
+mergen; Arbeit läuft über Branch und PR.
+
+| Wer | Token-Datei | Wofür |
+| --- | --- | --- |
+| Child | `~/.config/secrets/work/forgejo-agent.env` | Issues, Kommentare, Labels, Branches, Push, PRs |
+| Master | `~/.config/secrets/work/forgejo.env` | nur Merge, nur nach Freigabe des Nutzers |
+
+Jeder Auftrag unter `~/git` nennt die Agent-Datei und diese Aufrufe:
+
+| Was | Aufruf |
+| --- | --- |
+| API | `(set -a; . ~/.config/secrets/work/forgejo-agent.env; set +a; curl -H "Authorization: token $FORGEJO_TOKEN" "$FORGEJO_URL/api/v1/…")` |
+| Push | `(set -a; . ~/.config/secrets/work/forgejo-agent.env; set +a; git -c credential.https://git.pa.lit-systems.de.helper= -c credential.https://git.pa.lit-systems.de.helper=forgejo-agent push -u origin <branch>)` |
+
+Das leere `helper=` schaltet den globalen Helper des Nutzers für diesen Aufruf
+ab, danach greift nur `git-credential-forgejo-agent` aus `~/.local/bin`. Er
+liest `FORGEJO_TOKEN` aus der Umgebung und legt nichts auf die Platte. Die
+globale Git-Config bleibt unverändert.
 
 ## Aufgaben für den Nutzer
 
