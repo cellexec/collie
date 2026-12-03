@@ -7,8 +7,9 @@ use bytes::Bytes;
 
 use crate::api::schema::{
     ChatAdoptParams, ChatCloseChildren, ChatCloseParams, ChatInboxEntryInfo, ChatInboxParams,
-    ChatMasterCreateParams, ChatPromptParams, ChatReportParams, ChatSpawnParams, ChatTeamInfo,
-    ChatTeamRole, ChatWorkspaceParams, PaneSendInputParams, ResponseResult, WorkspaceCreateParams,
+    ChatMasterCreateParams, ChatOrderParams, ChatPromptParams, ChatReportParams, ChatSpawnParams,
+    ChatTeamInfo, ChatTeamRole, ChatWorkspaceParams, PaneSendInputParams, ResponseResult,
+    WorkspaceCreateParams,
 };
 use crate::app::App;
 use crate::workspace::{ChatInboxEntry, ChatInboxKind, ChatRole};
@@ -38,6 +39,8 @@ const CHILD_START_GRACE_MS: u64 = 120_000;
 const MAX_ASSIGNMENT_CHARS: usize = 4_000;
 /// Höchstlänge einer Report-Nachricht.
 const MAX_REPORT_CHARS: usize = 2_000;
+/// Höchstlänge eines Auftrags von außerhalb.
+const MAX_ORDER_CHARS: usize = 20_000;
 /// So viele Ebenen sucht der Server über dem Aufrufer nach einem Pane-Prozess.
 const MAX_CALLER_ANCESTORS: usize = 32;
 
@@ -582,7 +585,79 @@ impl App {
                 },
                 text: Some(text.chars().take(MAX_REPORT_CHARS).collect()),
                 delivered: false,
+                order: None,
             });
+        self.chat_inbox_deadline = Some(Instant::now());
+        self.schedule_session_save();
+        encode_success(id, ResponseResult::Ok {})
+    }
+
+    /// Auftrag des Nutzers von außerhalb collie, zum Beispiel aus der Brücke
+    /// `herdr atlas`. Ein Prozess in einem collie-Pane darf keinen anlegen,
+    /// sonst könnte ein Child einen Nutzerauftrag vortäuschen.
+    pub(super) fn handle_chat_order(&mut self, id: String, params: ChatOrderParams) -> String {
+        if self.caller_workspace().is_some() {
+            return encode_error(
+                id,
+                "chat_order_forbidden",
+                "orders come only from outside collie panes; report to your master with `herdr chat report`",
+            );
+        }
+        let text = params.text.trim();
+        let order_id = params.order_id.trim();
+        if text.is_empty() || order_id.is_empty() {
+            return encode_error(
+                id,
+                "empty_chat_order",
+                "order id and text must not be empty",
+            );
+        }
+        let master = match params.workspace_id.as_deref() {
+            Some(workspace_id) => match self.parse_workspace_id(workspace_id) {
+                Some(index) => index,
+                None => {
+                    return encode_error(
+                        id,
+                        "workspace_not_found",
+                        format!("workspace {workspace_id} not found"),
+                    );
+                }
+            },
+            None => match self
+                .state
+                .workspaces
+                .iter()
+                .position(|ws| ws.chat.team.is_master())
+            {
+                Some(index) => index,
+                None => return encode_error(id, "chat_no_master", "no master chat is open"),
+            },
+        };
+        if !self.state.workspaces[master].chat.team.is_master() {
+            return encode_error(id, "chat_not_master", "chat is not a master");
+        }
+        let key = format!("{}:{order_id}", params.source.trim());
+        let team = &mut self.state.workspaces[master].chat.team;
+        if team
+            .inbox
+            .iter()
+            .any(|entry| entry.order.as_deref() == Some(key.as_str()))
+        {
+            return encode_success(id, ResponseResult::Ok {});
+        }
+        team.push_inbox(ChatInboxEntry {
+            at: crate::workspace::unix_millis_now(),
+            from: String::new(),
+            kind: ChatInboxKind::Auftrag,
+            text: Some(order_prompt(
+                params.source.trim(),
+                order_id,
+                params.from.trim(),
+                &text.chars().take(MAX_ORDER_CHARS).collect::<String>(),
+            )),
+            delivered: false,
+            order: Some(key),
+        });
         self.chat_inbox_deadline = Some(Instant::now());
         self.schedule_session_save();
         encode_success(id, ResponseResult::Ok {})
@@ -803,6 +878,26 @@ impl App {
         let Some(pane_id) = self.chat_agent_pane(master) else {
             return false;
         };
+        // Ein Auftrag geht allein als eigener Prompt hinaus. Nur so steht sein
+        // Präfix am Anfang, wo kein Child-Report hinkommt.
+        if let Some(index) = self.state.workspaces[master]
+            .chat
+            .team
+            .inbox
+            .iter()
+            .position(|entry| !entry.delivered && entry.kind == ChatInboxKind::Auftrag)
+        {
+            let prompt = self.state.workspaces[master].chat.team.inbox[index]
+                .text
+                .clone()
+                .unwrap_or_default();
+            if !self.submit_to_pane(master, pane_id, &prompt) {
+                return false;
+            }
+            self.state.workspaces[master].chat.team.inbox[index].delivered = true;
+            self.schedule_session_save();
+            return true;
+        }
         let pending = self.state.workspaces[master]
             .chat
             .team
@@ -854,6 +949,7 @@ impl App {
                         stopped.join(", ")
                     )),
                     delivered: false,
+                    order: None,
                 });
             self.chat_inbox_deadline = Some(Instant::now());
         }
@@ -1372,6 +1468,18 @@ fn inbox_lines(
     lines
 }
 
+/// Prompt eines Auftrags von außerhalb, siehe docs/specs/atlas-bridge.md.
+fn order_prompt(source: &str, order_id: &str, from: &str, text: &str) -> String {
+    let source = match source {
+        "atlas" => "Atlas",
+        other => other,
+    };
+    format!(
+        "[collie {}] Auftrag #{order_id} von {from} über {source}:\n{text}",
+        source.to_lowercase()
+    )
+}
+
 fn inbox_prompt(lines: &[String]) -> String {
     format!("[collie inbox]\n{}", lines.join("\n"))
 }
@@ -1416,6 +1524,57 @@ mod tests {
             method,
         });
         serde_json::from_str(&response).expect("json response")
+    }
+
+    fn order(order_id: &str) -> Method {
+        Method::ChatOrder(ChatOrderParams {
+            workspace_id: None,
+            order_id: order_id.into(),
+            source: "atlas".into(),
+            from: "Marcel.Maier".into(),
+            text: "Bitte #109 starten".into(),
+        })
+    }
+
+    #[test]
+    fn chat_order_lands_once_as_its_own_kind_at_the_first_master() {
+        let mut app = test_app();
+        let none = call(&mut app, order("12"));
+        assert_eq!(none["error"]["code"], "chat_no_master");
+
+        let master = app.state.workspaces[1].id.clone();
+        call(
+            &mut app,
+            Method::ChatPromote(ChatWorkspaceParams {
+                workspace_id: Some(master),
+                caller_pane_id: None,
+            }),
+        );
+        // Ein Prozess außerhalb der Panes darf Aufträge anlegen.
+        app.api_caller_pid = Some(u32::MAX);
+        let first = call(&mut app, order("12"));
+        assert!(first.get("error").is_none(), "{first}");
+        let again = call(&mut app, order("12"));
+        assert!(again.get("error").is_none(), "{again}");
+        app.api_caller_pid = None;
+
+        let inbox = &app.state.workspaces[1].chat.team.inbox;
+        assert_eq!(inbox.len(), 1);
+        assert_eq!(inbox[0].kind, ChatInboxKind::Auftrag);
+        assert_eq!(inbox[0].order.as_deref(), Some("atlas:12"));
+        assert_eq!(
+            inbox[0].text.as_deref(),
+            Some("[collie atlas] Auftrag #12 von Marcel.Maier über Atlas:\nBitte #109 starten")
+        );
+
+        let empty = call(
+            &mut app,
+            Method::ChatOrder(ChatOrderParams {
+                text: "  ".into(),
+                ..Default::default()
+            }),
+        );
+        assert_eq!(empty["error"]["code"], "empty_chat_order");
     }
 
     #[test]
@@ -1783,6 +1942,7 @@ mod tests {
             kind,
             text: text.map(str::to_owned),
             delivered: false,
+            order: None,
         }
     }
 

@@ -187,6 +187,22 @@ pub struct ChatReportParams {
     pub from_user: bool,
 }
 
+/// collie: Order from the user that reaches collie from outside, for example
+/// through Atlas. Rejected when the caller runs inside a collie pane.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+pub struct ChatOrderParams {
+    /// Master that receives the order; the first master when omitted.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub workspace_id: Option<String>,
+    /// Id of the order at its source; a repeated id is accepted once.
+    pub order_id: String,
+    /// Source of the order, for example `atlas`.
+    pub source: String,
+    /// Who gave the order at the source.
+    pub from: String,
+    pub text: String,
+}
+
 /// collie: Inbox of a master.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct ChatInboxParams {

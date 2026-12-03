@@ -216,6 +216,7 @@ mod tests {
             "chat.resume",
             "chat.close",
             "chat.report",
+            "chat.order",
             "chat.tell_user",
             "chat.user_inbox_act",
             "pane.report_chat",

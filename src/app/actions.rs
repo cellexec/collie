@@ -427,6 +427,7 @@ impl AppState {
                         kind,
                         text: None,
                         delivered: false,
+                        order: None,
                     });
             }
         }

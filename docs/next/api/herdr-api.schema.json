@@ -1978,6 +1978,40 @@
           },
           "type": "object"
         },
+        "ChatOrderParams": {
+          "description": "collie: Order from the user that reaches collie from outside, for example\nthrough Atlas. Rejected when the caller runs inside a collie pane.",
+          "properties": {
+            "from": {
+              "description": "Who gave the order at the source.",
+              "type": "string"
+            },
+            "order_id": {
+              "description": "Id of the order at its source; a repeated id is accepted once.",
+              "type": "string"
+            },
+            "source": {
+              "description": "Source of the order, for example `atlas`.",
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
+            },
+            "workspace_id": {
+              "description": "Master that receives the order; the first master when omitted.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "order_id",
+            "source",
+            "from",
+            "text"
+          ],
+          "type": "object"
+        },
         "ChatPromptParams": {
           "description": "collie: Submits the same prompt to the agents in several panes.",
           "properties": {
@@ -5874,6 +5908,22 @@
             },
             "params": {
               "$ref": "#/schemas/request/$defs/ChatReportParams"
+            }
+          },
+          "required": [
+            "method",
+            "params"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "method": {
+              "const": "chat.order",
+              "type": "string"
+            },
+            "params": {
+              "$ref": "#/schemas/request/$defs/ChatOrderParams"
             }
           },
           "required": [

@@ -75,6 +75,7 @@ operations::define_operations! {
     ChatResume(ChatWorkspaceParams) => "chat.resume", true, true;
     ChatClose(ChatCloseParams) => "chat.close", true, true;
     ChatReport(ChatReportParams) => "chat.report", true, true;
+    ChatOrder(ChatOrderParams) => "chat.order", true, false;
     ChatInbox(ChatInboxParams) => "chat.inbox", false, false;
     ChatTellUser(ChatTellUserParams) => "chat.tell_user", true, false;
     ChatUserInbox(ChatUserInboxParams) => "chat.user_inbox", false, true;

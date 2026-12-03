@@ -176,6 +176,7 @@ impl App {
             kind: ChatInboxKind::Blocked,
             text: Some(text),
             delivered: false,
+            order: None,
         });
         self.chat_inbox_deadline = Some(Instant::now());
         self.schedule_session_save();

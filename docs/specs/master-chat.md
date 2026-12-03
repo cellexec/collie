@@ -45,6 +45,7 @@ flowchart LR
 | `chat.close` | schließt einen Master, die Children werden geschlossen oder übernommen |
 | `chat.report` | Nachricht eines Childs (oder des Nutzers) an die Inbox des Masters |
 | `chat.inbox` | Inbox eines Masters, offen oder vollständig |
+| `chat.order` | Auftrag des Nutzers von außerhalb collie, etwa aus Atlas ([atlas-bridge.md](atlas-bridge.md)) |
 
 - Startet collie einen Agent für einen Master (Master selbst, `spawn`,
   `resume`), beantwortet es 2 Minuten lang die Vertrauensfrage von Claude
@@ -95,10 +96,15 @@ flowchart LR
 | `blocked` | Agent des Childs blockiert, etwa an einem Permission-Prompt oder einem offenen Dialog |
 | `user` | Nutzer schreibt im Telescope direkt an ein Child (`p`) |
 | `restart` | nach einem Neustart: Liste der gestoppten Children |
+| `auftrag` | `chat.order` aus einem Prozess außerhalb der Panes, etwa `herdr atlas` |
 
 - Der Server stellt offene Einträge gebündelt als ein Prompt zu, sobald der
   letzte Eintrag 5 Sekunden alt ist, der Master idle ist und der Nutzer seit
   5 Sekunden nicht im Master getippt hat.
+- Ein `auftrag` geht nicht gebündelt hinaus, sondern als eigener Prompt
+  `[collie atlas] Auftrag #<id> von <login> über Atlas:`, vor allen anderen
+  offenen Einträgen. Nur so steht das Präfix am Anfang des Prompts, wo kein
+  Child-Report hinkommt.
 - `herdr chat inbox [--all]` zeigt den Stand.
 
 ## CLI

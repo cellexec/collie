@@ -1226,6 +1226,7 @@ impl App {
             Method::ChatResume(params) => return self.handle_chat_resume(request.id, params),
             Method::ChatClose(params) => return self.handle_chat_close(request.id, params),
             Method::ChatReport(params) => return self.handle_chat_report(request.id, params),
+            Method::ChatOrder(params) => return self.handle_chat_order(request.id, params),
             Method::ChatInbox(params) => return self.handle_chat_inbox(request.id, params),
             Method::ChatTellUser(params) => return self.handle_chat_tell_user(request.id, params),
             Method::ChatUserInbox(params) => {

@@ -297,6 +297,9 @@ pub enum ChatInboxKind {
     Blocked,
     User,
     Restart,
+    /// Auftrag des Nutzers von außerhalb collie, zum Beispiel über Atlas.
+    /// Nur `chat.order` legt ihn an, und nur von außerhalb der Panes.
+    Auftrag,
 }
 
 impl ChatInboxKind {
@@ -307,6 +310,7 @@ impl ChatInboxKind {
             Self::Blocked => "blocked",
             Self::User => "user",
             Self::Restart => "restart",
+            Self::Auftrag => "auftrag",
         }
     }
 }
@@ -323,6 +327,10 @@ pub struct ChatInboxEntry {
     pub text: Option<String>,
     #[serde(default)]
     pub delivered: bool,
+    /// Kennung eines Auftrags, damit eine wiederholte Zustellung keinen
+    /// zweiten Eintrag anlegt.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub order: Option<String>,
 }
 
 /// Höchstens so viele Einträge hält eine Inbox; die ältesten zugestellten
