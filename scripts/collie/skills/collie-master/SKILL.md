@@ -120,12 +120,19 @@ Jeder Auftrag unter `~/git` nennt die Agent-Datei und diese Aufrufe:
 | Was | Aufruf |
 | --- | --- |
 | API | `(set -a; . ~/.config/secrets/work/forgejo-agent.env; set +a; curl -H "Authorization: token $FORGEJO_TOKEN" "$FORGEJO_URL/api/v1/…")` |
-| Push | `(set -a; . ~/.config/secrets/work/forgejo-agent.env; set +a; git -c credential.https://git.pa.lit-systems.de.helper= -c credential.https://git.pa.lit-systems.de.helper=forgejo-agent push -u origin <branch>)` |
+| Push | `git -c credential.https://git.pa.lit-systems.de.helper= -c credential.https://git.pa.lit-systems.de.helper=forgejo-agent push -u origin <branch>` |
 
 Das leere `helper=` schaltet den globalen Helper des Nutzers für diesen Aufruf
-ab, danach greift nur `git-credential-forgejo-agent` aus `~/.local/bin`. Er
-liest `FORGEJO_TOKEN` aus der Umgebung und legt nichts auf die Platte. Die
-globale Git-Config bleibt unverändert.
+ab, danach greift nur `git-credential-forgejo-agent`. Der Helper lädt die
+Agent-Datei selbst, nie `FORGEJO_TOKEN` aus der Umgebung, und bricht ab, wenn
+die Datei nicht Modus 600 hat. Ein versehentlich geladenes `forgejo.env` kann
+so nicht als `marcel-agent` pushen. Die globale Git-Config bleibt unverändert.
+
+Einmalige Einrichtung (Freigabe des Nutzers), aus einem collie-Checkout:
+
+```sh
+install -m 755 scripts/collie/git-credential-forgejo-agent ~/.local/bin/
+```
 
 ## Aufgaben für den Nutzer
 
