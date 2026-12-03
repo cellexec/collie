@@ -1,0 +1,30 @@
+# collie: Brücke herdr atlas als systemd-User-Dienst, Beispiel.
+# Siehe docs/specs/atlas-bridge.md.
+#
+#   cp packaging/systemd/herdr-atlas.service ~/.config/systemd/user/
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now herdr-atlas.service
+#   journalctl --user -u herdr-atlas -f
+#
+# Die Token-Datei (600) enthält ATLAS_COLLIE_TOKEN und ATLAS_URL. systemd
+# lädt sie nur beim Start; nach einem neuen Token den Dienst neu starten.
+
+[Unit]
+Description=collie: Brücke herdr atlas zu Atlas
+Documentation=https://git.pa.lit-systems.de/devops/atlas/src/branch/main/docs/adr/0002-collie-kopplung.md
+
+[Service]
+Type=simple
+EnvironmentFile=%h/.config/secrets/work/atlas-collie.env
+ExecStart=%h/.local/bin/herdr atlas run
+Restart=on-failure
+RestartSec=30
+# Exit 3: Atlas lehnt den Token ab (widerrufen oder abgelaufen). Ein
+# Neustart hilft dann nicht, erst ein neuer Token.
+RestartPreventExitStatus=3 2
+NoNewPrivileges=yes
+# Formular-Dateien liegen unter /tmp; ein eigenes /tmp sähe sie nicht.
+PrivateTmp=no
+
+[Install]
+WantedBy=default.target

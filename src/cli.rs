@@ -21,6 +21,7 @@ macro_rules! println {
 
 pub(crate) mod agent;
 mod api;
+mod atlas;
 mod chat;
 mod chat_team;
 mod completion;
@@ -134,6 +135,7 @@ pub fn maybe_run(args: &[String]) -> std::io::Result<CommandOutcome> {
         "terminal" => run_terminal_command(&args[2..])?,
         "pane" => pane::run_pane_command(&args[2..])?,
         "chat" => chat::run_chat_command(&args[2..])?,
+        "atlas" => atlas::run_atlas_command(&args[2..])?,
         "live-restart" => server::run_live_restart(&args[2..])?,
         "plugin" => plugin::run_plugin_command(&args[2..])?,
         "integration" => integration::run_integration_command(&args[2..])?,

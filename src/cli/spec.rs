@@ -44,6 +44,7 @@ pub(super) fn command() -> Command {
         .subcommand(agent_command())
         .subcommand(pane_command())
         .subcommand(chat_command())
+        .subcommand(atlas_command())
         .subcommand(
             Command::new("live-restart")
                 .about("Restart the server on this binary and keep running panes alive"),
@@ -221,6 +222,36 @@ fn agent_command() -> Command {
 
 fn pane_command() -> Command {
     super::pane::command()
+}
+
+/// collie: Brücke zu Atlas, siehe docs/specs/atlas-bridge.md.
+fn atlas_command() -> Command {
+    let env_file = || option("env-file", "PATH");
+    Command::new("atlas")
+        .about("Bridge collie to Atlas: push the stand, deliver orders to the master")
+        .subcommand(
+            Command::new("run")
+                .about("Run the bridge; meant for the systemd user unit")
+                .arg(env_file())
+                .arg(option("root", "DIR"))
+                .arg(option("master", "WORKSPACE")),
+        )
+        .subcommand(
+            Command::new("status")
+                .about("Check the device token against Atlas")
+                .arg(env_file()),
+        )
+        .subcommand(
+            Command::new("probe")
+                .about("Measure how long a long poll survives the gateway")
+                .arg(env_file())
+                .arg(option("warte", "SECONDS")),
+        )
+        .subcommand(
+            Command::new("stand")
+                .about("Print the stand the bridge would push, without sending it")
+                .arg(option("root", "DIR")),
+        )
 }
 
 /// collie: Befehle rund um Agent-Chats.
