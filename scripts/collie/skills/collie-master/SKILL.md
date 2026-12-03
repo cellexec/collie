@@ -70,6 +70,38 @@ idle ist.
   entscheidet der Nutzer.
 - Nach einem `restart` entscheidest du pro Child, ob es fortgesetzt wird.
 
+## Tickets
+
+Auf Arbeit startet kein Child ohne Forgejo-Ticket, auch nicht für Recherchen.
+Der Hook `spawn-ticket-guard` blockiert `herdr chat spawn` unter `~/git` ohne
+Issue-URL im Auftrag.
+
+| Wo | Ticket | Was in den Auftrag gehört |
+| --- | --- | --- |
+| Arbeit (Ziel unter `~/git`) | Pflicht, vor dem Spawn | Issue-URL `https://git.pa.lit-systems.de/<org>/<repo>/issues/<nr>` und die Child-Pflichten unten |
+| privat | freiwillig | Link auf GitHub-, GitLab- oder Business-App-Ticket, falls es eins gibt |
+
+Vor jedem Auftrag unter `~/git` legst du das Issue im passenden Repo an:
+
+| Label | Regel |
+| --- | --- |
+| `vorhaben/*` | genau eins |
+| `status/offen` | immer beim Anlegen |
+| `bereich/*` | passend zum Thema |
+
+Die Labels sind Org-Labels in `devops` und `proalpha`. Was du mit dem Nutzer
+besprochen oder gegrillt hast, legst du zuerst als Tickets an, bevor ein Child
+startet.
+
+Das Child pflegt sein Ticket selbst. Schreib das in den Auftrag:
+
+| Wann | Was das Child tut |
+| --- | --- |
+| Start | `status/offen` → `status/in-arbeit`, Kommentar „gestartet“ |
+| Ergebnis | Kommentar mit dem Ergebnis; Recherche-Ergebnisse gehören ins Ticket, nicht nur in den Report |
+| wartet auf jemanden | `status/wartet` setzen und die Person als Assignee eintragen |
+| Ende | Abschlusskommentar mit Stand und Offenem |
+
 ## Aufgaben für den Nutzer
 
 Text im Chat zählt nie als Übergabe. Der Nutzer liest den Master-Chat nicht
